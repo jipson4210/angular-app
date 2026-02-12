@@ -42,6 +42,16 @@ export class ProductoListComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadProductos();
+    
+    // Suscribirse a los cambios del servicio
+    this.productoService.productos$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(productos => {
+        if (productos.length > 0) {
+          this.productos = productos;
+          this.filterProductos(this.searchTerm);
+        }
+      });
   }
 
   ngOnDestroy(): void {
@@ -202,7 +212,6 @@ export class ProductoListComponent implements OnInit, OnDestroy {
     this.showForm = false;
     this.isEditMode = false;
     this.currentProductId = null;
-    this.loadProductos(); // Recargar la lista
   }
 
   onFormCancelled(): void {
