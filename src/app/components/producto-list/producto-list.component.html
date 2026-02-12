@@ -1,0 +1,272 @@
+<div class="page-wrapper">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-icon">💳</div>
+    <h1 class="header-title">BANCO JJMM</h1>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <div class="container">
+      <div class="card">
+        <div class="card-header">
+          <!-- Búsqueda -->
+          <div class="search-wrapper">
+            <div class="search-container">
+              <input
+                type="text"
+                class="search-input"
+                placeholder="Search..."
+                [(ngModel)]="searchTerm"
+                (input)="onSearch()"
+              >
+            </div>
+          </div>
+          <button class="btn btn-primary" (click)="showForm = !showForm">
+            {{ showForm ? 'Cancelar' : 'Agregar' }}
+          </button>
+        </div>
+        <!-- Componente de Formulario Embebido -->
+        <div *ngIf="showForm" class="form-wrapper">
+          <app-producto-form 
+            [editMode]="isEditMode"
+            [productId]="currentProductId"
+            (formSubmitted)="onFormSubmitted()"
+            (formCancelled)="onFormCancelled()">
+          </app-producto-form>
+        </div>
+        
+        <div class="card-body">
+          <!-- Loading -->
+          <div *ngIf="isLoading" class="loading">
+            <div class="spinner"></div>
+            <p>Cargando productos...</p>
+          </div>
+
+          <!-- Error -->
+          <div *ngIf="error && !isLoading" class="alert alert-error">
+            {{ error }}
+            <button class="btn btn-secondary" (click)="refresh()">Reintentar</button>
+          </div>
+
+          <!-- Lista de productos -->
+          <div *ngIf="!isLoading && !error">
+            <div *ngIf="filteredProductos.length === 0" class="alert alert-info">
+              No se encontraron productos.
+            </div>
+            
+            <div *ngIf="filteredProductos.length > 0">
+              <!-- Tabla -->
+              <div class="table-wrapper">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th class="col-logo">Logo</th>
+                      <th class="col-id">ID</th>
+                      <th class="col-name">Nombre del producto</th>
+                      <th class="col-description">Descripción <span class="info-icon">ⓘ</span></th>
+                      <th class="col-date">Fecha de liberación <span class="info-icon">ⓘ</span></th>
+                      <th class="col-date">Fecha de reestructuración <span class="info-icon">ⓘ</span></th>
+                      <th class="col-actions"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let producto of paginatedProductos">
+                      <td class="col-logo">
+                        <div class="logo-circle">
+                          <img 
+                            [src]="producto.logo" 
+                            [alt]="producto.name" 
+                            class="product-logo"
+                            (error)="handleImageError($event)"
+                          >
+                        </div>
+                      </td>
+                      <td class="col-id">{{ producto.id }}</td>
+                      <td class="col-name">{{ producto.name }}</td>
+                      <td class="col-description">{{ producto.description }}</td>
+                      <td class="col-date">{{ producto.date_release | date:'dd/MM/yyyy' }}</td>
+                      <td class="col-date">{{ producto.date_revision | date:'dd/MM/yyyy' }}</td>
+                      <td class="col-actions">
+                        <div class="dropdown">
+                          <button 
+                            class="dropdown-toggle"
+                            (click)="toggleDropdown(producto.id, $event)"
+                            type="button"
+                          >
+                            ⋮
+                          </button>
+                          <div 
+                            class="dropdown-menu" 
+                            [class.show]="openDropdownId === producto.id"
+                            (click)="$event.stopPropagation()"
+                          >
+                            <button 
+                              class="dropdown-item"
+                              (click)="onEdit(producto); $event.stopPropagation()"
+                              type="button"
+                            >
+                              <span>✏️</span> Editar
+                            </button>
+                            <button 
+                              class="dropdown-item delete"
+                              (click)="onDelete(producto); $event.stopPropagation()"
+                              type="button"
+                            >
+                              <span>🗑️</span> Eliminar
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- VISTA MÓVIL - Tarjetas -->
+              <div class="mobile-cards">
+                <div 
+                  class="mobile-card" 
+                  *ngFor="let producto of paginatedProductos; trackBy: trackByProductId"
+                >
+                  <!-- Dropdown móvil -->
+                  <div class="mobile-dropdown">
+                    <button 
+                      class="mobile-dropdown-btn"
+                      (click)="toggleDropdown(producto.id, $event)"
+                    >
+                      ⋮
+                    </button>
+                    <div 
+                      class="mobile-dropdown-menu" 
+                      [class.show]="openDropdownId === producto.id"
+                      *ngIf="openDropdownId === producto.id"
+                    >
+                      <button 
+                        class="mobile-dropdown-item"
+                        (click)="onEdit(producto); $event.stopPropagation()"
+                      >
+                        ✏️ Editar
+                      </button>
+                      <button 
+                        class="mobile-dropdown-item delete"
+                        (click)="onDelete(producto); $event.stopPropagation()"
+                      >
+                        🗑️ Eliminar
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Header de la tarjeta -->
+                  <div class="mobile-card-header">
+                    <img 
+                      [src]="producto.logo" 
+                      [alt]="producto.name"
+                      class="mobile-card-logo"
+                      (error)="handleImageError($event)"
+                    >
+                    <div class="mobile-card-info">
+                      <div class="mobile-card-name">{{ producto.name }}</div>
+                      <div class="mobile-card-id">{{ producto.id }}</div>
+                    </div>
+                  </div>
+
+                  <!-- Descripción -->
+                  <div class="mobile-card-description">
+                    {{ producto.description }}
+                  </div>
+
+                  <!-- Fechas -->
+                  <div class="mobile-card-dates">
+                    <div class="mobile-card-date">
+                      <span class="mobile-card-date-label">Liberación:</span>
+                      <span class="mobile-card-date-value">{{ producto.date_release | date:'dd/MM/yyyy' }}</span>
+                    </div>
+                    <div class="mobile-card-date">
+                      <span class="mobile-card-date-label">Revisión:</span>
+                      <span class="mobile-card-date-value">{{ producto.date_revision | date:'dd/MM/yyyy' }}</span>
+                    </div>
+                  </div>
+
+                  <!-- Acciones -->
+                  <div class="mobile-card-actions">
+                    <button 
+                      class="mobile-card-btn edit"
+                      (click)="onEdit(producto)"
+                    >
+                      ✏️ Editar
+                    </button>
+                    <button 
+                      class="mobile-card-btn delete"
+                      (click)="onDelete(producto)"
+                    >
+                      🗑️ Eliminar
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Footer de la tabla -->
+              <div class="table-footer">
+                <div class="results-count">
+                  {{ filteredProductos.length }} Resultados
+                </div>
+                
+                <div class="results-per-page">
+                  <select 
+                    class="select" 
+                    [(ngModel)]="itemsPerPage" 
+                    (change)="onItemsPerPageChange()"
+                  >
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Paginación -->
+              <div class="pagination" *ngIf="totalPages > 1">
+                <button 
+                  class="btn btn-secondary"
+                  [disabled]="currentPage === 1"
+                  (click)="previousPage()"
+                >
+                  ← Anterior
+                </button>
+                
+                <span class="page-info">
+                  Página {{ currentPage }} de {{ totalPages }}
+                </span>
+                
+                <button 
+                  class="btn btn-secondary"
+                  [disabled]="currentPage === totalPages"
+                  (click)="nextPage()"
+                >
+                  Siguiente →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<app-confirm-modal
+  *ngIf="showDeleteModal"
+  title="¿Está seguro de que desea eliminar el producto '{{ productoToDelete?.name || '' }}'?"
+  [message]="''"
+  confirmText="Eliminar"
+  cancelText="Cancelar"
+  (confirm)="confirmDelete()"
+  (cancel)="cancelDelete()">
+</app-confirm-modal>
+
+<div 
+  *ngIf="openDropdownId" 
+  class="dropdown-overlay"
+  (click)="closeDropdown()">
+</div>

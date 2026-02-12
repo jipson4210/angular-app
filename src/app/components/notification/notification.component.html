@@ -1,0 +1,21 @@
+<div 
+  *ngIf="notification" 
+  class="notification"
+  [class.notification-success]="notification?.type === 'success'"
+  [class.notification-error]="notification?.type === 'error'"
+  [class.notification-info]="notification?.type === 'info'"
+>
+  <div class="notification-content">
+    <div class="notification-icon">
+      <span *ngIf="notification?.type === 'success'">✓</span>
+      <span *ngIf="notification?.type === 'error'">✗</span>
+      <span *ngIf="notification?.type === 'info'">ℹ</span>
+    </div>
+    <div class="notification-message">
+      {{ notification?.message }}
+    </div>
+    <button class="notification-close" (click)="close()">
+      ×
+    </button>
+  </div>
+</div>

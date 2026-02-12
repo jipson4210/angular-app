@@ -1,0 +1,315 @@
+import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Router } from '@angular/router';
+import { Subject } from 'rxjs';
+import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { ProductoFinancieroService } from '../../services/producto-financiero.service';
+import { NotificationService } from '../../services/notification.service';
+import { ProductoFinanciero } from '../../models/producto-financiero.interface';
+
+@Component({
+  selector: 'app-producto-list',
+  templateUrl: './producto-list.component.html',
+  styleUrls: ['./producto-list.component.css']
+})
+export class ProductoListComponent implements OnInit, OnDestroy {
+  productos: ProductoFinanciero[] = [];
+  filteredProductos: ProductoFinanciero[] = [];
+  searchTerm = '';
+  itemsPerPage = 5;
+  currentPage = 1;
+  isLoading = false;
+  error: string | null = null;
+  openDropdownId: string | null = null;
+  dropdownPosition = { top: 0, left: 0 };
+  showDeleteModal = false;
+  productoToDelete: ProductoFinanciero | null = null;
+
+  // Propiedades para controlar el formulario
+  showForm = false;
+  isEditMode = false;
+  currentProductId: string | null = null;
+
+  private destroy$ = new Subject<void>();
+  private searchSubject = new Subject<string>();
+
+  constructor(
+    private productoService: ProductoFinancieroService,
+    private notificationService: NotificationService,
+    private router: Router
+  ) {
+    this.setupSearch();
+  }
+
+  ngOnInit(): void {
+    this.loadProductos();
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  private setupSearch(): void {
+    this.searchSubject.pipe(
+      debounceTime(300),
+      distinctUntilChanged(),
+      takeUntil(this.destroy$)
+    ).subscribe(searchTerm => {
+      this.filterProductos(searchTerm);
+    });
+  }
+
+  private loadProductos(): void {
+    this.isLoading = true;
+    this.error = null;
+
+    this.productoService.getProductos()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (productos) => {
+          this.productos = productos;
+          this.filteredProductos = productos;
+          this.isLoading = false;
+        },
+        error: (error) => {
+          this.error = error.message;
+          this.isLoading = false;
+          this.notificationService.showError('Error al cargar los productos: ' + error.message);
+        }
+      });
+  }
+
+  onSearch(): void {
+    this.searchSubject.next(this.searchTerm);
+  }
+
+  private filterProductos(searchTerm: string): void {
+    if (!searchTerm.trim()) {
+      this.filteredProductos = [...this.productos];
+    } else {
+      const term = searchTerm.toLowerCase().trim();
+      this.filteredProductos = this.productos.filter(producto =>
+        producto.name.toLowerCase().includes(term) ||
+        producto.description.toLowerCase().includes(term) ||
+        producto.id.toLowerCase().includes(term)
+      );
+    }
+    this.currentPage = 1;
+  }
+
+  onItemsPerPageChange(): void {
+    this.currentPage = 1;
+  }
+
+  get paginatedProductos(): ProductoFinanciero[] {
+    const startIndex = (this.currentPage - 1) * this.itemsPerPage;
+    const endIndex = startIndex + this.itemsPerPage;
+    return this.filteredProductos.slice(startIndex, endIndex);
+  }
+
+  get totalPages(): number {
+    return Math.ceil(this.filteredProductos.length / this.itemsPerPage);
+  }
+
+  get startItem(): number {
+    return (this.currentPage - 1) * this.itemsPerPage + 1;
+  }
+
+  get endItem(): number {
+    const end = this.currentPage * this.itemsPerPage;
+    return Math.min(end, this.filteredProductos.length);
+  }
+
+  previousPage(): void {
+    if (this.currentPage > 1) {
+      this.currentPage--;
+    }
+  }
+
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.currentPage++;
+    }
+  }
+
+  toggleDropdown(productId: string, event?: MouseEvent): void {
+    if (event) {
+      event.stopPropagation();
+      // Calcular posición para dropdown fijo
+      const rect = (event.target as HTMLElement).getBoundingClientRect();
+      this.dropdownPosition = {
+        top: rect.bottom + window.scrollY + 5,
+        left: rect.left + window.scrollX - 120 // Ajustar hacia la izquierda
+      };
+    }
+    this.openDropdownId = this.openDropdownId === productId ? null : productId;
+  }
+
+  closeDropdown(): void {
+    this.openDropdownId = null;
+  }
+
+  onEdit(producto: ProductoFinanciero): void {
+    this.closeDropdown();
+    this.showEditForm(producto);
+  }
+
+  onDelete(producto: ProductoFinanciero): void {
+    this.closeDropdown();
+    this.productoToDelete = producto;
+    this.showDeleteModal = true;
+  }
+
+  confirmDelete(): void {
+    if (this.productoToDelete) {
+      this.productoService.deleteProducto(this.productoToDelete.id)
+        .pipe(takeUntil(this.destroy$))
+        .subscribe({
+          next: () => {
+            this.notificationService.showSuccess('Producto eliminado exitosamente');
+            this.loadProductos();
+            this.cancelDelete();
+          },
+          error: (error) => {
+            this.notificationService.showError('Error al eliminar el producto: ' + error.message);
+            this.cancelDelete();
+          }
+        });
+    }
+  }
+
+  cancelDelete(): void {
+    this.showDeleteModal = false;
+    this.productoToDelete = null;
+  }
+
+  navigateToAdd(): void {
+    this.router.navigate(['/productos/nuevo']);
+  }
+
+  refresh(): void {
+    this.searchTerm = '';
+    this.currentPage = 1;
+    this.loadProductos();
+  }
+
+  handleImageError(event: any): void {
+    // Prevent infinite loop by only setting fallback once
+    if (!event.target.dataset.fallback) {
+      event.target.dataset.fallback = 'true';
+      event.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik0yMCAxMkMxNi42ODYzIDEyIDEzLjk5OTkgMTQuNjg2MyAxMy45OTk5IDE4QzEzLjk5OTkgMjEuMzEzNyAxNi42ODYzIDI0IDE5Ljk5OTkgMjRDMjMuMzEzNiAyNCAyNiAyMS4zMTM3IDI2IDE4QzI2IDE0LjY4NjMgMjMuMzEzNiAxMiAyMCAxMlpNMjAgMjJDMTcuNzkwOCAyMiAxNiAyMC4yMDkyIDE2IDE4QzE2IDE1Ljc5MDggMTcuNzkwOCAxNCAyMCAxNEMyMi4yMDkyIDE0IDI0IDE1Ljc5MDggMjQgMThDMjQgMjAuMjA5MiAyMi4yMDkyIDIyIDIwIDIyWiIgZmlsbD0iIzlDQTNBRiIvPgo8cGF0aCBkPSJNMTAgMjhIMzBWMjZIMTBWMjhaIiBmaWxsPSIjOUNBM0FGIi8+Cjwvc3ZnPgo=';
+    }
+  }
+
+  // ===== MÉTODOS DEL FORMULARIO INLINE =====
+
+  private initializeForm(): void {
+    this.productoForm = this.fb.group({
+      id: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(10)]],
+      name: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(100)]],
+      description: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(200)]],
+      logo: ['', Validators.required],
+      date_release: ['', Validators.required],
+      date_revision: ['', Validators.required]
+    });
+  }
+
+  private setupFormValidation(): void {
+    this.productoForm.get('date_release')?.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(releaseDate => {
+        if (releaseDate) {
+          const revisionDate = new Date(releaseDate);
+          revisionDate.setFullYear(revisionDate.getFullYear() + 1);
+          this.productoForm.patchValue({
+            date_revision: revisionDate.toISOString().split('T')[0]
+          }, { emitEvent: false });
+        }
+      });
+  }
+
+  showAddForm(): void {
+    this.isEditMode = false;
+    this.currentProductId = null;
+    this.productoForm.reset();
+    this.productoForm.get('id')?.enable();
+    this.showForm = true;
+  }
+
+  showEditForm(producto: ProductoFinanciero): void {
+    this.isEditMode = true;
+    this.currentProductId = producto.id;
+    this.productoForm.patchValue({
+      id: producto.id,
+      name: producto.name,
+      description: producto.description,
+      logo: producto.logo,
+      date_release: producto.date_release,
+      date_revision: producto.date_revision
+    });
+    this.productoForm.get('id')?.disable();
+    this.showForm = true;
+  }
+
+  closeForm(): void {
+    this.showForm = false;
+    this.productoForm.reset();
+    this.isFormLoading = false;
+  }
+
+  onSubmitForm(): void {
+    if (this.productoForm.valid) {
+      this.isFormLoading = true;
+      const formValue = { ...this.productoForm.value };
+      
+      if (this.isEditMode && this.currentProductId) {
+        formValue.id = this.currentProductId;
+      }
+
+      const producto: ProductoFinanciero = formValue;
+      const operation = this.isEditMode 
+        ? this.productoService.updateProducto(producto)
+        : this.productoService.createProducto(producto);
+
+      operation.pipe(takeUntil(this.destroy$)).subscribe({
+        next: () => {
+          const message = this.isEditMode 
+            ? 'Producto actualizado exitosamente' 
+            : 'Producto creado exitosamente';
+          
+          this.notificationService.showSuccess(message);
+          this.closeForm();
+          this.loadProductos();
+        },
+        error: (error) => {
+          this.isFormLoading = false;
+          this.notificationService.showError('Error al guardar el producto: ' + error.message);
+        }
+      });
+    } else {
+      this.markFormGroupTouched();
+    }
+  }
+
+  private markFormGroupTouched(): void {
+    Object.keys(this.productoForm.controls).forEach(key => {
+      const control = this.productoForm.get(key);
+      control?.markAsTouched();
+    });
+  }
+
+  getErrorMessage(controlName: string): string {
+    const control = this.productoForm.get(controlName);
+    if (control?.errors && control.touched) {
+      if (control.errors['required']) return 'Este campo es requerido';
+      if (control.errors['minlength']) return `Mínimo ${control.errors['minlength'].requiredLength} caracteres`;
+      if (control.errors['maxlength']) return `Máximo ${control.errors['maxlength'].requiredLength} caracteres`;
+    }
+    return '';
+  }
+
+  hasError(controlName: string): boolean {
+    const control = this.productoForm.get(controlName);
+    return !!(control?.errors && control.touched);
+  }
+}

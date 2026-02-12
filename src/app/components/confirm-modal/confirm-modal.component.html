@@ -1,0 +1,32 @@
+<div class="modal" (click)="onBackdropClick($event)">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 class="modal-title">{{ title }}</h3>
+      <button type="button" class="close" (click)="onCancel()">
+        ×
+      </button>
+    </div>
+    
+    <div class="modal-body">
+      <p>{{ message }}</p>
+    </div>
+    
+    <div class="modal-footer">
+      <button 
+        type="button" 
+        class="btn btn-secondary" 
+        (click)="onCancel()"
+      >
+        {{ cancelText }}
+      </button>
+      <button 
+        type="button" 
+        class="btn"
+        [class]="confirmButtonClass"
+        (click)="onConfirm()"
+      >
+        {{ confirmText }}
+      </button>
+    </div>
+  </div>
+</div>
