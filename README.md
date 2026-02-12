@@ -1,5 +1,5 @@
 
-## 🛠️ Estructura del Proyecto
+## Estructura del Proyecto
 
 ```
 src/
@@ -19,8 +19,14 @@ src/
 ├── styles.css             # Estilos globales responsivos
 └── manifest.webmanifest   # Configuración PWA
 ```
+## Instalar dependencias:
 
-## 🔧 Scripts Disponibles
+ cd /productos-bancarios
+ 
+ npm install
+
+
+##  Scripts Disponibles
 
 ```json
 {
@@ -32,6 +38,7 @@ src/
   "serve:prod": "python3 -m http.server 4200 --directory dist/banco-productos"
 }
 ```
+
 
 ## 👥 Autor
 
